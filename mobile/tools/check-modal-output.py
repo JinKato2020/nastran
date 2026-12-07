@@ -31,8 +31,7 @@ with sync_playwright() as pw:
       fig=first.locator('figure')
       expect(fig).to_be_visible()
       assert not re.search(r'[ぁ-んァ-ン一-龯]',fig.locator('svg').text_content())
-      first.locator('summary').click()
-      expect(first.locator('details p')).to_be_visible()
+      expect(panel.locator('#analysis-quiz-results .aq-evidence')).to_be_visible()
       if model in ['solid','both-fixed']:
        fig.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
        fig.screenshot(path=str(OUT/(model+'-observation.png')))

@@ -8,10 +8,9 @@
 ${goals.map(s=>'<li>'+s+'</li>').join('\n')}
 </ul>
 <strong>前提として読む記事</strong>：${prerequisite}
-<ol>
-${points.map(s=>'<li>'+s+'</li>').join('\n')}
-</ol></div>`;
- const intro=({goals,prerequisites,points})=>introHTML(goals.map(esc),prerequisites.map(([url,label])=>`<a href="${esc(url)}">${esc(label)}</a>`).join('、')+'。',points.map(esc));
+${points.length?`<ol>${points.map(s=>'<li>'+s+'</li>').join('\n')}</ol>`:''}
+</div>`;
+ const intro=({goals,prerequisites,points=[]})=>introHTML(goals.map(esc),prerequisites.map(([url,label])=>`<a href="${esc(url)}">${esc(label)}</a>`).join('、')+'。',points.map(esc));
  const section=(title,body,id='')=>`<section class="theory-section"${id?' id="'+esc(id)+'"':''}><h2>${esc(title)}</h2>${body}</section>`;
  function table(headers,rows,{caption='',selected=-1,htmlFirst=false,narrow=false}={}){
   return `<div class="element-table-wrap"${narrow?'':` tabindex="0" role="region" aria-label="${esc(caption||headers.join('・'))}"`}><table class="element-table${narrow?' narrow':''}">${caption?'<caption>'+esc(caption)+'</caption>':''}<thead><tr>${headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')}</tr></thead><tbody>${rows.map(([first,...cells],i)=>`<tr${i===selected?' aria-current="true"':''}><th scope="row">${htmlFirst?first:esc(first)}</th>${cells.map(c=>'<td>'+esc(c)+'</td>').join('')}</tr>`).join('')}</tbody></table></div>`;

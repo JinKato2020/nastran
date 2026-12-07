@@ -27,10 +27,6 @@ with sync_playwright() as pw:
     routes = page.evaluate('''()=>NastranAnalysis.entries.flatMap(e=>
       (AnalysisScenarios[e.key]?.models||e.variants||[{id:'msc'}]).map(m=>[e.key,m.id]))''')
     routes += [[k,'simcenter'] for k in ['large-deformation','plasticity','contact']]
-    # Result questions are named by title; a renamed title would silently fall back to the Input tab.
-    missing = page.evaluate('''()=>Object.entries(AnalysisQuiz.resultTitles).flatMap(([k,ts])=>ts.filter(t=>
-      !Object.values(AnalysisModelQuizzes[k]||{}).some(d=>d.questions.some(q=>q.title===t))).map(t=>k+':'+t))''')
-    assert not missing, missing
     assert page.locator('[data-analysis-tab="quiz"]').count() == 0
     for key,model in routes:
         route=key+'/'+model
@@ -41,7 +37,7 @@ with sync_playwright() as pw:
         assert intro.count()==1,route
         assert intro.evaluate(STYLE)==reference['intro'],route
         assert intro.locator(':scope > ul > li').count()>0,route
-        assert intro.locator(':scope > ol > li').count()==3,route
+        assert intro.locator(':scope > ol > li').count()==0,route
         assert intro.locator('a[href]').count()>0,route
         if key=='static':
             assert intro.locator('a[href="elements.html#'+model+'"]').count()==1,route
@@ -62,12 +58,22 @@ with sync_playwright() as pw:
                 if found.count():
                     assert found.first.evaluate(STYLE)==reference[name],(route,tab,name)
             assert panel.locator('.analysis-section').count()==0,(route,tab)
+            if tab=='input':
+                assert panel.locator('.aq-q').count()==0, route
+            if tab=='results':
+                diagnosis=panel.locator('#analysis-quiz-results')
+                assert diagnosis.is_visible(),route
+                answer=page.evaluate('([k,m])=>AnalysisDiagnostics.resolve(k,m).questions[0].answer',[key,model])
+                diagnosis.locator('.aq-opt').nth(answer).click()
+                assert diagnosis.locator('.aq-result').inner_text()=='正解です。',route
+                assert diagnosis.locator('.aq-verify ol li').count()>=2,route
         if key in ['static','modes'] and model in ['beam','both-fixed']:
             intro.screenshot(path=str(OUT/(key+'-intro.png')))
         checked.append(route)
     for model in ['baseline','tip-mass','both-fixed']:
         page.goto((DIST/'analysis.html').as_uri()+'#modes/'+model+'/input')
         page.evaluate('dispatchEvent(new Event("hashchange"))')
+        page.get_by_text('質量・剛性・表示倍率を操作して比べる',exact=True).click()
         lab=page.locator('.aq-mode-lab')
         assert lab.evaluate('e=>Array.from(e.children,c=>[c.tagName,c.className])')==frame,model
         for name,selector in [('controls','.theory-lab-controls'),('readout','.theory-lab-readout')]:
@@ -79,6 +85,7 @@ with sync_playwright() as pw:
         page.goto((DIST/'analysis.html').as_uri()+'#'+key)
         page.evaluate('dispatchEvent(new Event("hashchange"))')
         assert page.locator('#analysis-detail > .theory-section').count()==1,key
+        assert page.locator('#analysis-quiz-results').is_visible(),key
     assert not errors,errors
     browser.close()
 print(json.dumps({'analysis_routes':len(checked),'shared_components':'PASS','page_errors':errors},ensure_ascii=False))

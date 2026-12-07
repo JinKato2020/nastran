@@ -61,7 +61,10 @@
  if(window.AnalysisModeQuiz)DATA.modes=window.AnalysisModeQuiz.data;
  DATA.static.links=[['bulk.html#SPC1','SPC1'],['bulk.html#FORCE','FORCE'],['bulk.html#PBEAM','PBEAM']];
  if(DATA.modes&&!DATA.modes.links)DATA.modes.links=[['bulk.html#MAT1','MAT1'],['bulk.html#CASE_METHOD','METHOD'],['bulk.html#EIGRL','EIGRL'],['bulk.html#CONM2','CONM2'],['theory.html#modes','実固有値の理論']];
- function resolve(key,model){return window.AnalysisModelQuizzes?.[key]?.[model] || (model && window.AnalysisModelQuizzes?.[key] ? null : DATA[key]);}
+ function resolve(key,model){
+  if(key.startsWith('diagnostic:'))return window.AnalysisDiagnostics?.resolve(key.slice(11),model);
+  return window.AnalysisModelQuizzes?.[key]?.[model] || (model && window.AnalysisModelQuizzes?.[key] ? null : DATA[key]);
+ }
  // 結果の読み方・判断・換算を問う問題（題名で指定）。ほかは入力（カード・欄・単位・計算条件の決め方）の問題。
  const RESULT_TITLES={
   'thick-cylinder':['X軸上で周方向応力を読む','比較に使う軸方向条件','応力の比較位置'],
@@ -80,14 +83,17 @@
   const d=resolve(key,model);if(!d)return '';
   const shown=d.questions.map((q,n)=>[q,n]).filter(([q])=>!part||partOf(key,q)===part);
   if(!shown.length)return '';
+  const practice=Boolean(shown[0][0].evidence);
   const lead=!part||partOf(key,d.questions[0])===part;  // 参照リンクと操作図は、最初の問題がある側に置く
   const letters='ABCD';
-  return `<div class="aq" data-quiz="${esc(key)}" data-model="${esc(model||'')}" data-part="${esc(part||'')}"><p class="aq-intro">${esc(introOf(key,d,part,shown.length))}</p>${lead?`<div class="analysis-links">${(d.links||[]).map(([href,label])=>`<a href="${esc(href)}">${esc(label)} →</a>`).join('')}</div>${d.experiment?d.experiment():''}`:''}<p class="aq-score" aria-live="polite">${shown.length}問中 0問に回答、初回の正解数：0問（答え直しは得点に含みません）</p>`+
-   shown.map(([q,n],j)=>`<article class="aq-q" data-n="${n}"><h4>問${j+1}　${esc(q.title)}</h4><pre class="aq-line"><code>${q.code?esc(q.code):line(q.line)}</code></pre><p class="aq-ask">${esc(q.ask)}</p>`+
+  return `<div class="aq"${practice?' data-practice':''} data-quiz="${esc(key)}" data-model="${esc(model||'')}" data-part="${esc(part||'')}"><p class="aq-intro">${esc(introOf(key,d,part,shown.length))}</p>${lead&&d.links?.length?`<div class="analysis-links">${d.links.map(([href,label])=>`<a href="${esc(href)}">${esc(label)} →</a>`).join('')}</div>`:''}${lead&&d.experiment?d.experiment():''}${practice?'':`<p class="aq-score" aria-live="polite">${shown.length}問中 0問に回答、初回の正解数：0問（答え直しは得点に含みません）</p>`}`+
+   shown.map(([q,n],j)=>`<article class="aq-q" data-n="${n}"><h4>${practice?'':'問'+(j+1)+'　'}${esc(q.title)}</h4>${q.evidence?'<ul class="aq-evidence">'+q.evidence.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>':`<pre class="aq-line"><code>${q.code?esc(q.code):line(q.line)}</code></pre>`}<p class="aq-ask">${esc(q.ask)}</p>`+
     `<div class="aq-options" role="group" aria-label="問${j+1}の選択肢">${q.options.map(([label],i)=>`<button type="button" class="aq-opt" data-i="${i}"><span class="aq-letter">${letters[i]}</span><span>${esc(label)}</span></button>`).join('')}</div>`+
-    `<div class="aq-feedback" hidden><p class="aq-result" aria-live="polite"></p><ul class="aq-why">${q.options.map(([label,why],i)=>`<li data-i="${i}"${i===q.answer?' class="right"':''}><b>${letters[i]}　${esc(label)}</b>${i===q.answer?'（正解）':''}<br>${esc(why)}</li>`).join('')}</ul>`+
-    `<section class="aq-verify"><h5>手計算で確かめる：${esc(q.verify.title)}</h5><ol>${q.verify.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol><p class="aq-note">${esc(q.verify.note)}</p>`+
-    `<div class="aq-check"><label>${esc(q.verify.check.prefix??'F06 の ')}${esc(q.verify.check.label)} <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="例 ${esc(num(q.verify.check.expect,4))}"></label><button type="button" class="aq-run">照合</button></div><p class="aq-diag" aria-live="polite"></p></section></div></article>`).join('')+'</div>';
+    `<div class="aq-feedback" hidden><p class="aq-result" aria-live="polite"></p><ul class="aq-why">${q.options.map(([label,why],i)=>`<li data-i="${i}"${i===q.answer?' class="right"':''}>${practice?`<b>${i===q.answer?'判断の根拠':'選んだ確認について'}</b>`:`<b>${letters[i]}　${esc(label)}</b>${i===q.answer?'（正解）':''}`}<br>${esc(why)}</li>`).join('')}</ul>`+
+    `<section class="aq-verify"><h5>${q.evidence?'':'手計算で確かめる：'}${esc(q.verify.title)}</h5><ol>${q.verify.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${q.verify.note?`<p class="aq-note">${esc(q.verify.note)}</p>`:''}${q.verify.check?checkField(q.verify.check):''}</section></div></article>`).join('')+'</div>';
+ }
+ function checkField(check){
+  return `<div class="aq-check"><label>${esc(check.prefix??'F06 の ')}${esc(check.label)} <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="例 ${esc(num(check.expect,4))}"></label><button type="button" class="aq-run">照合</button></div><p class="aq-diag" aria-live="polite"></p>`;
  }
  function diagnose(raw,c){
   const v0=Number(String(raw).normalize('NFKC').replace(/[−–—]/g,'-').replace(/,/g,'').trim());
@@ -108,7 +114,7 @@
    if(!sessions.has(key))sessions.set(key,{done:new Map(),last:new Map(),checks:new Map()});
    const {done,last,checks}=sessions.get(key);
    if(d.bind)d.bind(quiz);
-   const update=()=>{score.textContent=`${total}問中 ${done.size}問に回答、初回の正解数：${[...done.values()].filter(Boolean).length}問`;};
+   const update=()=>{if(score)score.textContent=`${total}問中 ${done.size}問に回答、初回の正解数：${[...done.values()].filter(Boolean).length}問`;};
    quiz.querySelectorAll('.aq-q').forEach(card=>{
     const q=d.questions[+card.dataset.n],fb=card.querySelector('.aq-feedback');
     card.querySelectorAll('.aq-opt').forEach(btn=>btn.addEventListener('click',()=>{
@@ -119,11 +125,12 @@
      fb.querySelector('.aq-result').className='aq-result '+(ok?'ok':'ng');
      if(!done.has(card.dataset.n))done.set(card.dataset.n,ok);last.set(card.dataset.n,i);update();
     }));
+    if(last.has(card.dataset.n))card.querySelector('.aq-opt[data-i="'+last.get(card.dataset.n)+'"]').click();
+    if(!q.verify.check)return;
     const input=card.querySelector('.aq-check input'),out=card.querySelector('.aq-diag');
     const run=()=>{checks.set(card.dataset.n,input.value);const [cls,msg]=diagnose(input.value,q.verify.check);out.textContent=msg;out.className='aq-diag '+cls;};
     card.querySelector('.aq-run').addEventListener('click',run);
     input.addEventListener('keydown',e=>{if(e.key==='Enter')run();});
-    if(last.has(card.dataset.n))card.querySelector('.aq-opt[data-i="'+last.get(card.dataset.n)+'"]').click();
     if(checks.has(card.dataset.n)){input.value=checks.get(card.dataset.n);run();}
    });
    if(done.size)update();

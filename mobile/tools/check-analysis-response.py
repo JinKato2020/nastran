@@ -16,7 +16,7 @@ with sync_playwright() as pw:
   page.goto((DIST/'analysis.html').as_uri()+'#'+key+'/'+model,wait_until='domcontentloaded')
   page.evaluate('dispatchEvent(new Event("hashchange"))')
   assert page.locator('[data-analysis-tab="quiz"]').count()==0
-  assert page.locator('.element-key > ol > li').count()==3
+  assert page.locator('.element-key > ul > li').count()==1
   main=page.locator('[data-analysis-panel="model"]').inner_text()
   assert 'undefined' not in main and main not in seen;seen.add(main)
   texts=page.locator('.analysis-scenario-figure svg text,[data-response-lab] svg text').all_text_contents()
@@ -31,12 +31,11 @@ with sync_playwright() as pw:
    target=page.locator('#analysis-model-results')
    assert target.is_visible() and target.locator('svg[role="img"]').count()==1
    assert page.locator('[data-analysis-panel="results"] [data-result-check]').count()==int(model in ('mfreq-six','mfreq-antisymmetric'))
-   assert page.locator('[data-analysis-panel="input"] .aq-q').count()==2
-   assert page.locator('[data-analysis-panel="results"] .aq-q').count()==2
    target.screenshot(path=str(OUT/(model+'-result.png')))
    page.locator('[data-analysis-tab="input"]').click()
    assert page.locator('#analysis-model-input').is_visible()
    page.locator('[data-analysis-tab="model"]').click()
+   page.get_by_text('数式・操作図で詳しく見る',exact=True).click()
    lab=page.locator('[data-response-lab]')
    if model=='mfreq-antiresonance':
     sensor=lab.locator('select[data-lab-input="sensor"]')
@@ -48,22 +47,22 @@ with sync_playwright() as pw:
     sensor.select_option('0')
    if model=='mfreq-six':
     assert lab.locator('svg[aria-label="根元表面の曲げ応力振幅"]').count()==1
-  qdata=page.evaluate('([k,m])=>AnalysisQuiz.resolve(k,m).questions.map(q=>({answer:q.answer,value:q.verify.check.expect}))',[key,model])
-  assert page.locator('.aq-q').count()==4
-  seen_n=[]
-  for part in ['input','results']:  # input questions close the Input tab, result questions close the Results tab
-   page.locator('[data-analysis-tab="'+part+'"]').click()
-   cards=page.locator('[data-analysis-panel="'+part+'"] .aq-q')
-   for j in range(cards.count()):
-    row=cards.nth(j);i=int(row.get_attribute('data-n'));q=qdata[i];seen_n.append(i)
-    row.locator('.aq-opt').nth((q['answer']+1)%4).click();row.locator('.aq-opt').nth(q['answer']).click()
-    assert '正解です' in row.locator('.aq-result').inner_text()
-    row.locator('.aq-check input').fill(str(q['value']));row.locator('.aq-run').click()
-    assert 'ok' in row.locator('.aq-diag').get_attribute('class'),(model,i,row.inner_text())
-    answers+=1
-   if cards.count():assert '初回の正解数：0問' in page.locator('[data-analysis-panel="'+part+'"] .aq-score').inner_text()
-  assert sorted(seen_n)==list(range(len(qdata))),(model,seen_n)
+  page.locator('[data-analysis-tab="results"]').click()
+  assert page.locator('[data-analysis-panel="input"] .aq-q').count()==0
+  q=page.locator('#analysis-quiz-results .aq-q')
+  assert q.count()==1 and q.locator('.aq-evidence li').count()>=1
+  answer=page.evaluate('([k,m])=>AnalysisDiagnostics.resolve(k,m).questions[0].answer',[key,model])
+  q.locator('.aq-opt').nth((answer+1)%3).click()
+  assert '不正解です' in q.locator('.aq-result').inner_text()
+  q.locator('.aq-opt').nth(answer).click()
+  assert '正解です' in q.locator('.aq-result').inner_text()
+  assert q.locator('.aq-verify ol li').count()>=2
+  assert q.locator('.aq-opt').nth(answer).get_attribute('aria-pressed')=='true'
+  answers+=1
   page.locator('[data-analysis-tab="model"]').click()
+  extra=page.locator('[data-analysis-panel="model"] > details')
+  if extra.count():
+   extra.evaluate('e=>e.open=true')
   for lab in page.locator('[data-response-lab]').all():
    labs+=1;assert lab.locator('svg').count()>0
    lab.screenshot(path=str(OUT/(model+'-default.png')))
@@ -84,17 +83,18 @@ with sync_playwright() as pw:
    page.set_viewport_size({'width':390,'height':844});lab.screenshot(path=str(OUT/(model+'-controls.png')))
   page.locator('[data-analysis-tab="input"]').click()
   if model in ['dfreq-phase','dfreq-low-damping','mfreq-antisymmetric','mfreq-antiresonance','trans-coarse','trans-ramp']:assert page.locator('#analysis-original-input').count()==0
-  links=page.locator('[data-analysis-panel="input"] a[href^="bulk.html#"]');assert links.count()>20
+  links=page.locator('[data-analysis-panel="input"] a[href^="bulk.html#"]');assert links.count()>0
   links.first.click();expect(page.locator('#card-picker')).to_be_visible()
   page.go_back();expect(page.locator('[data-analysis-tab="input"]')).to_have_attribute('aria-selected','true');assert model in page.url
  # Same-page selection must change the question set and preserve per-model controls.
  page.goto((DIST/'analysis.html').as_uri()+'#direct-frequency/dfreq-coarse',wait_until='domcontentloaded')
  page.evaluate('dispatchEvent(new Event("hashchange"))')
+ page.get_by_text('数式・操作図で詳しく見る',exact=True).click()
  page.locator('[data-response-lab] select').select_option('.1')
  page.locator('#analysis-example-picker').select_option('dfreq-low-damping')
- assert {e.get_attribute('data-model') for e in page.locator('.aq').all()}=={'dfreq-low-damping'}  # both the Input and Results parts follow the selection
+ assert {e.get_attribute('data-model') for e in page.locator('.aq').all()}=={'dfreq-low-damping'}
  page.locator('#analysis-example-picker').select_option('dfreq-coarse')
  assert page.locator('[data-response-lab] select').input_value()=='.1'
- assert answers==52 and labs==13,(answers,labs)
+ assert answers==13 and labs==13,(answers,labs)
  assert not errors,errors;b.close()
- print('PASS: 13 model-specific comparisons, 52 answers, 13 labs, all controls, card/back links, state and 320/390/768px.')
+ print('PASS: 13 model-specific comparisons, 13 diagnoses, 13 labs, all controls, card/back links, state and 320/390/768px.')

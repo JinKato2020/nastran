@@ -82,19 +82,9 @@ with sync_playwright() as pw:
         report.append({key: names})
     page.set_viewport_size({'width': 390, 'height': 844})
     page.goto((DIST/'analysis.html').as_uri()+'#modes/baseline/input', wait_until='domcontentloaded')
-    page.locator('[data-analysis-panel="input"] .aq-q').first.wait_for(state='visible')
-    assert page.locator('[data-analysis-panel="input"] .aq-q').count() == 5
+    page.get_by_text('質量・剛性・表示倍率を操作して比べる',exact=True).click()
+    assert page.locator('[data-analysis-panel="input"] .aq-q').count()==0
     page.locator('[data-analysis-panel="input"] .aq-mode-lab').screenshot(path=str(OUT/'modal.png'))
-    questions = page.evaluate('window.AnalysisQuiz.data.modes.questions.map(q=>({answer:q.answer,expected:q.verify.check.expect}))')
-    for i, q in enumerate(questions):
-        card = page.locator('[data-analysis-panel="input"] .aq-q').nth(i)
-        card.locator('.aq-opt').nth((q['answer']+1)%4).click()
-        assert '不正解' in card.locator('.aq-result').inner_text()
-        card.locator('.aq-opt').nth(q['answer']).click()
-        assert '正解です' in card.locator('.aq-result').inner_text()
-        card.locator('input').fill(str(q['expected']))
-        card.locator('.aq-run').click()
-        assert '1 倍' in card.locator('.aq-diag').inner_text()
     for control in page.locator('[data-mode-control]').all():
         for value in [control.get_attribute('min'), control.get_attribute('max')]:
             control.evaluate('(e,v)=>{e.value=v;e.dispatchEvent(new Event("input",{bubbles:true}));}', value)
@@ -108,21 +98,11 @@ with sync_playwright() as pw:
         for model in ids:
             page.set_viewport_size({'width':390,'height':844})
             page.locator('#analysis-example-picker').select_option(model)
-            assert page.locator('[data-analysis-panel="input"] .aq').get_attribute('data-model')==model
-            assert not page.locator('.analysis-scenario-figure svg text').evaluate_all(r'es=>es.some(e=>/[\u3040-\u30fa\u3400-\u9fff]/u.test(e.textContent))'),model
+            assert page.locator('[data-analysis-panel="input"] .aq-q').count()==0
             assert page.locator('[data-analysis-tab=input]').get_attribute('aria-selected')=='true'
-            texts.append(page.locator('[data-analysis-panel="input"] .aq').inner_text())
-            qs=page.evaluate('([k,m])=>AnalysisQuiz.resolve(k,m).questions.map(q=>({answer:q.answer,expected:q.verify.check.expect}))',[kind,model])
-            for i,q in enumerate(qs):
-                card=page.locator('[data-analysis-panel="input"] .aq-q').nth(i)
-                card.locator('.aq-opt').nth((q['answer']+1)%4).click()
-                card.locator('.aq-opt').nth(q['answer']).click()
-                assert card.locator('.aq-result').inner_text()=='正解です。'
-                card.locator('.aq-check input').fill(str(q['expected']))
-                card.locator('.aq-run').click()
-                assert '1 倍' in card.locator('.aq-diag').inner_text()
-            assert '初回の正解数：0問' in page.locator('[data-analysis-panel="input"] .aq-score').inner_text()
+            assert not page.locator('.analysis-scenario-figure svg text').evaluate_all(r'es=>es.some(e=>/[぀-ヺ㐀-鿿]/u.test(e.textContent))'),model
             if kind=='modes':
+                page.get_by_text('質量・剛性・表示倍率を操作して比べる',exact=True).click()
                 assert page.locator('[data-analysis-panel="input"] .aq-mode-lab').get_attribute('data-mode-model')==model
                 assert page.locator('[data-mode-control=mass]').count()==(1 if model=='tip-mass' else 0)
                 page.locator('[data-analysis-panel="input"] .aq-mode-lab').screenshot(path=str(OUT/('modal-'+model+'.png')))
@@ -131,6 +111,12 @@ with sync_playwright() as pw:
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(kind,model,width)
             page.locator('[data-analysis-tab=results]').click()
             results=page.locator('[data-analysis-panel=results]').inner_text()
+            card=page.locator('#analysis-quiz-results .aq-q')
+            texts.append(card.locator('h4').inner_text())
+            answer=page.evaluate('([k,m])=>AnalysisDiagnostics.resolve(k,m).questions[0].answer',[kind,model])
+            card.locator('.aq-opt').nth((answer+1)%3).click()
+            card.locator('.aq-opt').nth(answer).click()
+            assert card.locator('.aq-result').inner_text()=='正解です。'
             if model=='both-fixed':
                 assert '242.31' in results and '約38.1' not in results
             if model=='tip-mass':
@@ -138,10 +124,11 @@ with sync_playwright() as pw:
             page.locator('[data-analysis-tab=input]').click()
         assert len(set(texts))==3
         page.locator('#analysis-example-picker').select_option(ids[0])
-        assert '初回の正解数：0問' in page.locator('[data-analysis-panel="input"] .aq-score').inner_text() # independent model state survives return
+        page.locator('[data-analysis-tab=results]').click()
+        assert page.locator('#analysis-quiz-results .aq-result').inner_text()=='正解です。' # independent model state survives return
     # Latest G0 correction is present, and the misleading assertion is absent.
     page.goto((DIST/'elements.html').as_uri()+'#beam')
     assert 'GA を動かせば GA→G0 は変わります' in page.locator('#beam').inner_text()
     assert not errors, errors
     browser.close()
-print(json.dumps({'PASS': report, 'modal_questions': 5, 'page_errors': errors}, ensure_ascii=False))
+print(json.dumps({'PASS': report, 'diagnoses': 6, 'page_errors': errors}, ensure_ascii=False))

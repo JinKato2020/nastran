@@ -17,7 +17,7 @@ with sync_playwright() as pw:
   page.goto((DIST/'analysis.html').as_uri()+'#'+key+'/'+model,wait_until='domcontentloaded')
   page.evaluate('dispatchEvent(new Event("hashchange"))')
   assert page.locator('[data-analysis-tab="quiz"]').count()==0
-  assert page.locator('.element-key > ol > li').count()==3
+  assert page.locator('.element-key > ul > li').count()==1
   assert 'undefined' not in page.locator('[data-analysis-panel="model"]').inner_text()
   texts=page.locator('.analysis-scenario-figure svg text,[data-eigen-lab] svg text').all_text_contents()
   assert not any(re.search('[\u3040-\u30ff\u3400-\u9fff]',t) for t in texts),(model,texts)
@@ -27,22 +27,22 @@ with sync_playwright() as pw:
     page.set_viewport_size({'width':width,'height':844})
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(model,tab,width)
    page.set_viewport_size({'width':390,'height':844})
-  qdata=page.evaluate('([k,m])=>AnalysisQuiz.resolve(k,m).questions.map(q=>({answer:q.answer,value:q.verify.check.expect}))',[key,model])
-  assert page.locator('.aq-q').count()==4
-  seen_n=[]
-  for part in ['input','results']:  # input questions close the Input tab, result questions close the Results tab
-   page.locator('[data-analysis-tab="'+part+'"]').click()
-   cards=page.locator('[data-analysis-panel="'+part+'"] .aq-q')
-   for j in range(cards.count()):
-    row=cards.nth(j);i=int(row.get_attribute('data-n'));q=qdata[i];seen_n.append(i)
-    row.locator('.aq-opt').nth((q['answer']+1)%4).click();row.locator('.aq-opt').nth(q['answer']).click()
-    assert '正解です' in row.locator('.aq-result').inner_text()
-    row.locator('.aq-check input').fill(str(q['value']));row.locator('.aq-run').click()
-    assert 'ok' in row.locator('.aq-diag').get_attribute('class'),(model,i,row.inner_text())
-    answers+=1
-   if cards.count():assert '初回の正解数：0問' in page.locator('[data-analysis-panel="'+part+'"] .aq-score').inner_text()
-  assert sorted(seen_n)==list(range(len(qdata))),(model,seen_n)
+  page.locator('[data-analysis-tab="results"]').click()
+  assert page.locator('[data-analysis-panel="input"] .aq-q').count()==0
+  q=page.locator('#analysis-quiz-results .aq-q')
+  assert q.count()==1 and q.locator('.aq-evidence li').count()>=1
+  answer=page.evaluate('([k,m])=>AnalysisDiagnostics.resolve(k,m).questions[0].answer',[key,model])
+  q.locator('.aq-opt').nth((answer+1)%3).click()
+  assert '不正解です' in q.locator('.aq-result').inner_text()
+  q.locator('.aq-opt').nth(answer).click()
+  assert '正解です' in q.locator('.aq-result').inner_text()
+  assert q.locator('.aq-verify ol li').count()>=2
+  assert q.locator('.aq-opt').nth(answer).get_attribute('aria-pressed')=='true'
+  answers+=1
   page.locator('[data-analysis-tab="model"]').click()
+  extra=page.locator('[data-analysis-panel="model"] > details')
+  if extra.count():
+   extra.evaluate('e=>e.open=true')
   for lab in page.locator('[data-eigen-lab]').all():
    labs+=1;assert lab.locator('svg').count()>0,(model,lab.inner_text())
    original=lab.locator('.theory-lab-readout').inner_text()
@@ -60,7 +60,7 @@ with sync_playwright() as pw:
    lab.screenshot(path=str(OUT/(model+'-'+lab.get_attribute('data-kind')+'.png')))
   page.locator('[data-analysis-tab="input"]').click()
   if model in ['pre-critical','pre-blocked']:assert page.locator('#analysis-original-input').count()==0
-  links=page.locator('[data-analysis-panel="input"] a[href^="bulk.html#"]');assert links.count()>15
+  links=page.locator('[data-analysis-panel="input"] a[href^="bulk.html#"]');assert links.count()>0
   links.first.click();expect(page.locator('#card-picker')).to_be_visible()
   page.go_back();expect(page.locator('[data-analysis-tab="input"]')).to_have_attribute('aria-selected','true')
   assert model in page.url
@@ -76,6 +76,6 @@ with sync_playwright() as pw:
   page.locator('[data-analysis-tab="input"]').click()
   count=page.locator('[data-analysis-panel="input"] a[data-analysis-card="CASE_METHOD"]').count()
   assert (count>0)==(method=='110')
- assert answers==36 and labs==11,(answers,labs)
+ assert answers==9 and labs==11,(answers,labs)
  assert not errors,errors;b.close()
- print('PASS: 9 comparisons, 36 questions, 11 interactive labs, all controls, independent complex choices, card/back links and 320/390/768px.')
+ print('PASS: 9 comparisons, 9 diagnoses, 11 interactive labs, all controls, independent complex choices, card/back links and 320/390/768px.')

@@ -34,26 +34,20 @@
   plasticity:[['theory.html#materials','材料'],['theory.html#plasticity','弾塑性の理論']],
   contact:[['theory.html#boundary','境界条件'],['theory.html#contact','接触の理論']]
  };
- const nonlinearPoints={
-  fracture:['評価する量は先端最大応力ではなく、K・Gとその適用範囲です。','亀裂面と対称面を区別し、先端付近の節点位置を確かめます。','荷重条件・亀裂寸法・メッシュをそろえ、評価量の収束を確認します。'],
-  'large-deformation':['幾何学的非線形を扱い、材料の塑性とは分けて考えます。','荷重増分と各増分内の反復を区別し、収束経過も読みます。','極限点付近では、同じ荷重値だけでなく荷重–変位の経路を比較します。'],
-  plasticity:['降伏の開始、降伏後の変形、除荷後の残留を順番に確認します。','最終荷重だけでなく、載荷・除荷の履歴と材料の設定を対応させます。','塑性ヒンジ近似が表す範囲と、断面内の詳細な塑性分布を区別します。'],
-  contact:['最初に接触面・すき間と、伝えられる力の向きを確認します。','開離・固着・滑りの状態が変わる場所を、接触力と一緒に読みます。','締付けを扱う場合は、締付け・保持・外力の順序をそろえて比較します。']
- };
- function readingIntro(entry,scenario,model,specific){
+ function readingIntro(entry,model,specific){
   const guide=window.AnalysisScenarioGuides[entry.key];
   const prerequisites=entry.key==='static'
    ?[['elements.html#'+model.id,{beam:'梁要素',shell:'シェル要素',solid:'ソリッド要素'}[model.id]],...prerequisiteTopics.static.slice(1)]
    :prerequisiteTopics[entry.key];
-  return article.intro({goals:specific?.goals||guide.basics[0][1],prerequisites,
-   points:specific?.items|| (scenario?[scenario.summary,model.takeaway,scenario.compare]:nonlinearPoints[entry.key])});
+  return article.intro({goals:[(specific?.goals||guide.basics[0][1])[0]],prerequisites});
  }
- const guideBasics=g=>g.basics.slice(1).map(([title,items])=>sub(title,list(items))).join('')+sub('用語',conditions(g.terms))+sub('入力を組み立てる順番',ordered(g.steps));
+ const fold=(title,body,attrs='')=>`<details class="analysis-shared"${attrs?' '+attrs:''}><summary>${esc(title)}</summary>${body}</details>`;
+ const diagnosis=(key,model)=>window.AnalysisQuiz.render('diagnostic:'+key,model);
  const verifySteps=g=>g?sub('実行後に確かめる順番',ordered(g.verify)):'';
  // Three tabs grouped by purpose; older tab names in saved links map onto them.
- // Questions are not a tab of their own: input questions close the Input tab, result questions close the Results tab.
+ // Diagnosis belongs to Results, including bookmarks to the former quiz tab.
  const tabLabels=[['model','解説'],['input','入力'],['results','結果']];
- const tabAlias={basics:'model',map:'input',dat:'input',quiz:'input',pitfalls:'results',f06:'results',compare:'results'};
+ const tabAlias={basics:'model',map:'input',dat:'input',quiz:'results',pitfalls:'results',f06:'results',compare:'results'};
  const tabOf=key=>{const tab=tabAlias[key]||key;return tabLabels.some(([id])=>id===tab)?tab:'model';};
  function tabbed(current,blocks){
   const shown=tabLabels.filter(([id])=>blocks[id]);
@@ -144,7 +138,8 @@
    ['analysis.html#load-check','荷重・反力の照合'],
   );
   const guide=window.AnalysisScenarioGuides?.[entry.key];
-  const quiz=window.AnalysisQuiz?.resolve(entry.key,model.id);
+  const exercises=diagnosis(entry.key,model.id);
+  const modeLab=entry.key==='modes'?window.AnalysisModeQuiz.models[model.id]:null;
   const specific=window.AnalysisModelGuides?.[model.id];
   const foundation=window.AnalysisFoundationCases?.[model.id];
   const modalCase=window.ModalFrequencyCases?.[model.id];
@@ -152,7 +147,8 @@
   const sharedF06=entry.key==='modes'&&window.AnalysisModalOutput.sections(model.id)
    .map(([title,html,id])=>section(title,html,id)).join('');
   const resultChecks=window.AnalysisResultChecks.sections(entry.key,model.id);
-  const quizInput=quiz&&window.AnalysisQuiz.render(entry.key,model.id,'input'),quizResults=quiz&&window.AnalysisQuiz.render(entry.key,model.id,'results');
+  const inputReview=specific?.inputReview||guide?.inputReview;
+  const checks=specific?.pitfalls||guide?.pitfalls;
   const state={current:tabOf(tabKey)};
   // "dat" in the address means the Input tab with the full deck open, so Back from a card returns there.
   const token=()=>{
@@ -161,21 +157,40 @@
    return state.current;
   };
   const place=(id,tab)=>'#'+entry.key+'/'+id+(tab&&tab!=='model'?'/'+tab:'');
-  detail.innerHTML=heading(entry,'')+selection+(study?'':figure)+(tabbed(state.current,{
-      model:[foundation&&[null,'<p>'+esc(foundation.intro)+'</p>'],foundation&&[null,figure],[null,readingIntro(entry,scenario,model,specific)],modalCase&&[null,figure],['モデル化と境界条件',conditions(model.conditions)],specific?.explanation&&['条件から結果までをつなぐ',specific.explanation()],guide&&['この解析で共通する基礎',specific?'<div class=theory-quiz><details><summary>全モデルに共通する用語と手順</summary>'+guideBasics(guide)+'</details></div>':guideBasics(guide)]],
-      input:[study&&[study.input.title,study.input.body,'analysis-model-input'],['カードの相関図',window.renderAnalysisRelations(entry.key,model.id),'analysis-relations'],
-       entry.key==='buckling'&&['SOL 105で静解析と座屈を対応させる',bucklingSetup(),'analysis-buckling-setup'],
-       guide?.inputReview&&['入力で確認する指定',(foundation?'<details><summary>この解析に共通する入力の詳しい説明</summary>'+cardGroups(guide.inputReview)+'</details>':cardGroups(guide.inputReview))+sources([{url:'https://documentation-be.hexagon.com/bundle/MSC_Nastran_2025.1_Linear_Static_Analysis_User_Guide/raw/resource/enus/MSC_Nastran_2025.1_Linear_Static_Analysis_User_Guide.pdf#page=38',label:'線形静解析ユーザーガイド 2025.1 · 第2章 PDF 38–40ページ'}])],
-       specific?.inputReview&&['このモデルで指定する内容',study?'<details><summary>関連カードの役割とInputデータを開く</summary>'+cardGroups(specific.inputReview)+'</details>':cardGroups(specific.inputReview)],
-       deck&&['自作モデルのDAT',deckSection(deck,tabKey==='dat')],
-       !deck&&['入力モデルの扱い','<p>境界条件と入力の役割を比較する理論教材です。この比較用の実行確認済み入力ファイルは未収録です。下記の数値は理論値で、MSC Nastranの実行結果ではありません。</p>'],
-       quizInput&&['入力の確認問題',quizInput,'analysis-quiz']],
-      results:[study&&[study.result.title,study.result.body(),'analysis-model-results'],foundation&&[null,cardLinks(model.check)+'<details><summary>数値・成分をさらに照合する</summary>'+ordered(specific.verify)+'</details>'],!foundation&&['結果の読み方',modalCase?ordered(modalCase.readback)+cardLinks(model.check):list(model.results)+cardLinks(model.check)+verifySteps(specific||guide)],...resultChecks,!modalCase&&specific?.resultExtra&&['照合する量と条件',specific.resultExtra()],['prestressed-modes','complex-modes','modal-frequency','transient'].includes(entry.key)&&['実モードの結果を確認する',window.AnalysisModalOutput?.reference()||''],['モデル間の比較',compare(comparison,comparison.models.indexOf(model),specific)],specific?.pitfalls?['このモデルで間違えやすい点',conditions(modalCase?[specific.pitfalls[0],modalCase.pitfall]:specific.pitfalls)]:guide&&['よくある失敗と直し方',conditions(guide.pitfalls)],quizResults&&['結果の確認問題',quizResults,'analysis-quiz-results'],
-       sharedF06&&[null,'<details class="analysis-shared" id="shared-f06"'+(tabKey==='f06'?' open':'')+'><summary>別の柱の仮想F06で、出力表と有効質量の読み方を練習する</summary>'+sharedF06+'</details>']]
-     }))+
-   contextLinks(entry,related)+sources(scenario.sources||entry.sources);
+  detail.innerHTML=heading(entry,'')+selection+tabbed(state.current,{
+   model:[
+    foundation&&[null,'<p>'+esc(foundation.intro)+'</p>'],
+    [null,figure],
+    [null,readingIntro(entry,model,specific)],
+    !foundation&&['モデルと境界条件',conditions(model.conditions)],
+    specific?.explanation&&[null,fold('数式・操作図で詳しく見る',specific.explanation())]
+   ],
+   input:[
+    study&&[study.input.title,study.input.body,'analysis-model-input'],
+    ['カードの相関図',window.renderAnalysisRelations(entry.key,model.id),'analysis-relations'],
+    entry.key==='buckling'&&[null,fold('SOL 105で参照する基準静解析',bucklingSetup(),'id="analysis-buckling-setup"')],
+    inputReview&&[null,fold('入力条件を詳しく照合する',cardGroups(inputReview))],
+    deck&&['入力ファイル',deckSection(deck,tabKey==='dat')],
+    !deck&&['入力モデルの扱い','<p>設定と結果の着目点を比較する例です。モデル図と相関図で条件を確認できます。</p>'],
+    modeLab&&[null,'<div class="theory-section">'+fold('質量・剛性・表示倍率を操作して比べる',modeLab.experiment())+'</div>']
+   ],
+   results:[
+    study&&[study.result.title,study.result.body(),'analysis-model-results'],
+    !study&&['結果の読み方',list(model.results)+cardLinks(model.check)],
+    exercises&&['結果から原因を診断する',exercises,'analysis-quiz-results'],
+    study&&[null,cardLinks(model.check)],
+    [null,fold('モデル間の比較',compare(comparison,comparison.models.indexOf(model),specific),tabKey==='compare'?'open':'')],
+    !study&&(specific||guide)&&[null,fold('照合の手順と異常時の確認',verifySteps(specific||guide)+(checks?conditions(checks):''))],
+    specific?.resultExtra&&!modalCase&&[null,fold('照合値・追加の結果表',specific.resultExtra())],
+    ...resultChecks.map(([title,body,id])=>[null,fold(title,body,'id="'+id+'"')]),
+    ['prestressed-modes','complex-modes','modal-frequency','transient'].includes(entry.key)&&[null,window.AnalysisModalOutput?.reference()||''],
+    sharedF06&&[null,fold('出力表と有効質量を読む練習（別の柱の仮想F06）',sharedF06,'id="shared-f06"'+(tabKey==='f06'?' open':''))]
+   ]
+  })+
+  contextLinks(entry,related)+sources(scenario.sources||entry.sources);
   bindTabs(state,()=>history.replaceState(null,'',place(model.id,token())));
-  if(quiz)window.AnalysisQuiz.bind(detail);
+  window.AnalysisQuiz.bind(detail);
+  modeLab?.bind(detail);
   window.AnalysisStructureLabs?.bind(detail);
   window.AnalysisEigenLabs?.bind(detail);
   window.AnalysisResponseLabs?.bind(detail);
@@ -211,12 +226,13 @@
   document.title=entry.title+' · Simcenter Nastran';
   detail.innerHTML=`<div class="analysis-head"><span class="analysis-sol">Simcenter Nastran · SOL 401／402</span><h1>${esc(entry.title)}</h1>${solverLinks(entry.key,true)}<p class="solver-scope">Siemensの公開資料で確認した機能と、使用版で照合する設定です。</p></div>`+
    tabbed(state.current,{
-    model:[[null,readingIntro(entry,null,{})]],
+    model:[[null,readingIntro(entry,{})]],
     input:[[item.steps[0][0],`<p>${esc(item.steps[0][1])}</p>`]],
-    results:[[item.steps[1][0],`<p>${esc(item.steps[1][1])}</p>`]]
+    results:[[item.steps[1][0],`<p>${esc(item.steps[1][1])}</p>`],['結果から原因を診断する',diagnosis(entry.key,'simcenter'),'analysis-quiz-results']]
    })+
    contextLinks(entry)+sources([{url:scope.support,label:'Siemens公式ドキュメント案内'},{url:scope.training,label:'Siemens公式のSOL 401／402講習'}]);
   bindTabs(state,()=>history.replaceState(null,'','#'+entry.key+'/simcenter/'+state.current));
+  window.AnalysisQuiz.bind(detail);
  }
  function showAnalysis(entry,modelKey,tabKey){
   const variants=entry.variants||[];
@@ -238,14 +254,17 @@
    ])+'<p>全形では内部の三角形4・5から応力、1・8からKを求めます。対称半形では応力は4、モードIのKは1を使います。全形と半形を同じ平均処理として読まないようにします。</p></details>':'');
   if(guide){
    const state={current:tabOf(tabKey)};
-   detail.innerHTML=head+diagram+tabbed(state.current,{
-     model:[[null,readingIntro(entry,null,model)],['モデル化と境界条件',modelBody],['この解析の基礎',guideBasics(guide)]],
+   detail.innerHTML=head+tabbed(state.current,{
+     model:[[null,diagram],[null,readingIntro(entry,model)],['モデル化と境界条件',modelBody]],
      input:[['主要カードの相関図',mapBody,'analysis-relations']],
-     results:[['結果の読み方・照合',resultBody+verifySteps(guide)],...window.AnalysisResultChecks.sections(entry.key),['よくある失敗と直し方',conditions(guide.pitfalls)]]
+     results:[['結果の読み方・照合',resultBody],['結果から原因を診断する',diagnosis(entry.key,model.id),'analysis-quiz-results'],
+      [null,fold('照合の手順と異常時の確認',verifySteps(guide)+conditions(guide.pitfalls))],
+      ...window.AnalysisResultChecks.sections(entry.key,model.id).map(([title,body,id])=>[null,fold(title,body,'id="'+id+'"')])]
     })+
     contextLinks(entry,related)+sources(entry.sources);
    bindTabs(state,()=>history.replaceState(null,'','#'+entry.key+'/'+(model.id||'msc')+(state.current==='model'?'':'/'+state.current)));
    window.AnalysisResultChecks.bind(detail);
+   window.AnalysisQuiz.bind(detail);
   }else detail.innerHTML=head+
    section('1 · モデルと境界条件',diagram+modelBody)+
    section('2 · 主要カードの相関図',mapBody,'analysis-relations')+
@@ -293,7 +312,10 @@
    for(const el of [selected,...selected.querySelectorAll('.analysis-section')]){el.classList.remove('analysis-section');el.classList.add('theory-section');}
    for(const el of selected.querySelectorAll('.analysis-reference-table')){el.classList.remove('analysis-reference-table');el.classList.add('element-table');}
    for(const el of selected.querySelectorAll('.analysis-table-wrap')){el.classList.remove('analysis-table-wrap');el.classList.add('element-table-wrap');}
+   const practice=diagnosis(key);
+   if(practice)selected.insertAdjacentHTML('beforeend',section('出力から原因を診断する',practice,'analysis-quiz-results'));
    detail.innerHTML='<div class="analysis-head"><h1>'+esc(title)+'</h1></div>'+selected.outerHTML+links([['analysis.html#index','解析一覧']]);
+   window.AnalysisQuiz.bind(detail);
    return;
   }
   const entry=catalog.entries.find(item=>item.key===key)||catalog.entries[0];
