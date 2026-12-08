@@ -8,8 +8,8 @@
  const availableEntries=()=>window.NastranTheory.filter(entry=>!retired(entry.key));
  function comparisonTable(table){
   if(!table)return '';
-  const [caption,columns,rows]=table;
-  return window.LessonArticle.table(columns,rows,{caption});
+  const [caption,columns,rows,options]=table;
+  return window.LessonArticle.table(columns,rows,{caption,...options});
  }
  function render(){let [key,section]=location.hash.slice(1).split('/');
   if(retired(key)){
