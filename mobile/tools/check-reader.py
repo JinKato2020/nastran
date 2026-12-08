@@ -110,6 +110,20 @@ with sync_playwright() as p:
     assert 'U = 25 mm' in page.locator('[data-lab="lab-frf"] .theory-lab-readout').inner_text()
     page.select_option('[data-lab="lab-frf"] select','0.05')
     assert 'U = 10 mm' in page.locator('[data-lab="lab-frf"] .theory-lab-readout').inner_text()
+    grid=page.locator('[data-lab="lab-frf-grid"]')
+    assert grid.locator('svg circle.lab-mark').count()==4
+    assert '15.50 Hz' in grid.locator('.theory-lab-readout').inner_text()
+    grid.locator('[data-lab-input="step"]').select_option('0.05')
+    assert grid.locator('svg circle.lab-mark').count()==71
+    assert '15.90 Hz' in grid.locator('.theory-lab-readout').inner_text()
+    phase=page.locator('[data-lab="lab-frf-phase"]')
+    assert '1.414 mm' in phase.locator('.theory-lab-readout').inner_text()
+    for lag,amp in [(0,'2.000 mm'),(180,'0.000 mm')]:
+        phase.locator('input').evaluate('(e,v)=>{e.value=v;e.dispatchEvent(new Event("input",{bubbles:true}));}',lag)
+        assert amp in phase.locator('.theory-lab-readout').inner_text()
+    for width in [320,390,768]:
+        page.set_viewport_size({'width':width,'height':844})
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.evaluate("location.hash='#damping'")
     conversion=page.locator('[data-damping-lab="conversion"]')
     conversion.locator('input').evaluate('e=>{e.value=5;e.dispatchEvent(new Event("input",{bubbles:true}));}')

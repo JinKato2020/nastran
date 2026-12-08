@@ -338,7 +338,7 @@
       },
       {
         "title": "直接周波数応答の理論",
-        "description": "複素振幅・位相・動剛性",
+        "description": "共振ピークを捉える周波数刻み、荷重と応答の山の見分け方、位相の使い方",
         "path": "theory.html",
         "hash": "#direct-frequency",
         "group": "振動・動解析"
