@@ -5,19 +5,15 @@ ROOT=Path(__file__).resolve().parents[2];DIST=ROOT/'sites/nastran-learning/dist'
 with sync_playwright() as pw:
  b=pw.chromium.launch(headless=True,executable_path='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe')
  page=b.new_page(viewport={'width':390,'height':844});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
- page.goto((DIST/'analysis.html').as_uri()+'#thick-cylinder')
- assert page.locator('#analysis-example-picker').input_value()=='cyl-open'
- assert page.locator('#analysis-study-picker').input_value()=='ends'
- assert page.locator('#analysis-example-picker option').count()==4
- page.locator('#analysis-study-picker').select_option('mesh')
- assert page.locator('#analysis-example-picker option').count()==3
- page.locator('#analysis-example-picker').select_option('cyl-fine')
- page.locator('[data-analysis-tab="results"]').click()
- page.get_by_text('照合値・追加の結果表',exact=True).click()
- assert '利用者の実行値を記録' in page.locator('[data-analysis-panel="results"]').inner_text()
- page.locator('#analysis-study-picker').select_option('ends')
- assert page.locator('[data-analysis-tab="results"]').get_attribute('aria-selected')=='true'
- routes=page.evaluate("()=>['thick-cylinder','buckling'].flatMap(k=>AnalysisScenarios[k].models.map(m=>[k,m.id]))")
+ for filename,picker in [('analysis.html','#analysis-picker'),('theory.html','#theory-picker')]:
+  for key in ['thick-cylinder','prestressed-modes']:
+   page.goto((DIST/filename).as_uri()+'#'+key+'/old-model/results')
+   page.evaluate('dispatchEvent(new Event("hashchange"))')
+   expect(page.get_by_role('heading',name='この記事は掲載を終了しました')).to_be_visible()
+   assert page.locator(f'{picker} option[value="{key}"]').count()==0
+   assert page.locator(f'a[href^="{filename}#{key}"]').count()==0
+ page.goto((DIST/'analysis.html').as_uri()+'#index')
+ routes=page.evaluate("()=>AnalysisScenarios.buckling.models.map(m=>['buckling',m.id])")
  answers=0
  for key,model in routes:
   page.goto((DIST/'analysis.html').as_uri()+'#'+key+'/'+model)
@@ -67,7 +63,7 @@ with sync_playwright() as pw:
     page.set_viewport_size({'width':width,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
    page.set_viewport_size({'width':390,'height':844});lab.screenshot(path=str(OUT/(model+'-lab.png')))
   page.locator('[data-analysis-tab="input"]').click()
-  if model in ['cyl-open','cyl-closed','cyl-locked','cyl-external','buck-fixed-pinned','buck-blocked']:
+  if model in ['buck-fixed-pinned','buck-blocked']:
    assert page.locator('#analysis-original-input').count()==0
   links=page.locator('[data-analysis-panel="input"] a[href^="bulk.html#"]')
   assert links.count()>0
@@ -76,6 +72,6 @@ with sync_playwright() as pw:
   assert page.locator('[data-analysis-tab="input"]').get_attribute('aria-selected')=='true'
   page.locator('[data-analysis-tab="model"]').click()
   page.screenshot(path=str(OUT/(model+'-article.png')))
- assert answers==12
+ assert answers==5
  assert not errors,errors;b.close()
- print('PASS: 12 comparisons, 12 diagnoses, all controls, card/back links, legacy mesh routes, language-neutral figures and 320/390/768px.')
+ print('PASS: 5 buckling comparisons, 5 diagnoses, retired routes in both tabs, all controls, card/back links, language-neutral figures and 320/390/768px.')

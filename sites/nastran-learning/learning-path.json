@@ -17,13 +17,18 @@
     {"key":"comparisons","title":"似たカードの使い分け","description":"長所・短所と、状況に応じた選択"}
   ],
   "analysisHeadings":{
-    "構造・静解析":{"title":"構造・静解析","description":"静解析・内圧とメッシュ収束・線形座屈"},
+    "構造・静解析":{"title":"構造・静解析","description":"静解析・線形座屈"},
     "振動・動解析":{"title":"振動・動解析","description":"固有値・周波数応答・過渡応答"},
     "熱伝導・熱応力":{"title":"熱伝導・熱応力","description":"温度分布を求める熱伝導と、温度変化による変形・応力"},
     "非線形・破壊":{"title":"非線形・破壊","description":"大変形・弾塑性・接触と締結・亀裂先端"},
     "検証・再実行":{"title":"検証・再実行","description":"モデル検証・リスタート・データベース管理"}
   },
-  "retiredLinks":[],
+  "retiredLinks":[
+    "analysis.html#thick-cylinder",
+    "analysis.html#prestressed-modes",
+    "theory.html#thick-cylinder",
+    "theory.html#prestressed-modes"
+  ],
   "materialChapters": [
     {"key":"elementTheory","title":"各要素理論","description":"ばね・梁・シェル・ソリッド・結合・剛体・GAP・GENELの仕組みと使い方","sources":["elements"]},
     {"key":"meshTheory","title":"メッシュ分割の理論","description":"粗密の遷移・要素品質・応力と振動の精度を学ぶ","sources":["meshTheory"]},
@@ -311,13 +316,6 @@
         "group": "構造・静解析"
       },
       {
-        "title": "厚肉円筒のLamé解・軸対称・収束",
-        "description": "薄肉式を用いず、半径方向で変化する応力を釣合いと変形の適合から求めます。軸方向の条件が変わると、同じ内圧でも軸応力と変位が変わります。",
-        "path": "theory.html",
-        "hash": "#thick-cylinder",
-        "group": "構造・静解析"
-      },
-      {
         "title": "座屈の理論",
         "description": "分岐・固有値・初期不整",
         "path": "theory.html",
@@ -329,13 +327,6 @@
         "description": "固有振動数・モード形・規格化",
         "path": "theory.html",
         "hash": "#modes",
-        "group": "振動・動解析"
-      },
-      {
-        "title": "予応力と固有振動数",
-        "description": "固有値は材料剛性と質量だけでなく、振動前に存在する応力状態にも依存する。",
-        "path": "theory.html",
-        "hash": "#prestressed-modes",
         "group": "振動・動解析"
       },
       {
@@ -461,17 +452,9 @@
     "analyses": [
       {
         "title": "静解析",
-        "description": "片持ち梁を梁・シェル・ソリッドで比較",
+        "description": "片持ち梁の変位・反力・応力を読み、モデルや荷重の妥当性を確かめる",
         "path": "analysis.html",
         "hash": "#static",
-        "kind": "SOL 101",
-        "group": "構造・静解析"
-      },
-      {
-        "title": "厚肉円筒 — 内圧とメッシュ収束",
-        "description": "軸対称の厚肉円筒をCTRIAX6で解き、半径方向・円周方向・軸方向の応力をLamé解と比較します。形状と圧力を固定して半径方向だけを細かくし、変位と応力それぞれの収束を評価します。",
-        "path": "analysis.html",
-        "hash": "#thick-cylinder",
         "kind": "SOL 101",
         "group": "構造・静解析"
       },
@@ -485,18 +468,10 @@
       },
       {
         "title": "実固有値解析",
-        "description": "片持ち・先端質量・両端固定の比較（SOL 103）",
+        "description": "固有振動数・モード形・有効質量を読み、共振候補と抽出モード数を判断する",
         "path": "analysis.html",
         "hash": "#modes",
         "kind": "SOL 103",
-        "group": "振動・動解析"
-      },
-      {
-        "title": "予荷重を考慮した固有値解析",
-        "description": "静的な圧縮による幾何剛性を、積層補強板の固有値に反映する。通常の固有値解析と静的解析を結び、予応力・拘束・質量の役割を分ける。",
-        "path": "analysis.html",
-        "hash": "#prestressed-modes",
-        "kind": "SOL 103 + STATSUB",
         "group": "振動・動解析"
       },
       {

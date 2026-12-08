@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         'controls':'.theory-lab-controls','readout':'.theory-lab-readout'}.items()}
     frame = page.locator('#beam [data-beam-lab]').first.evaluate('e=>Array.from(e.children,c=>[c.tagName,c.className])')
     page.goto((DIST/'analysis.html').as_uri()+'#static')
-    routes = page.evaluate('''()=>NastranAnalysis.entries.flatMap(e=>
+    routes = page.evaluate('''()=>NastranAnalysis.entries.filter(e=>!LessonArticle.isRetired('analysis.html',e.key)).flatMap(e=>
       (AnalysisScenarios[e.key]?.models||e.variants||[{id:'msc'}]).map(m=>[e.key,m.id]))''')
     routes += [[k,'simcenter'] for k in ['large-deformation','plasticity','contact']]
     assert page.locator('[data-analysis-tab="quiz"]').count() == 0

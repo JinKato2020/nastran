@@ -177,14 +177,14 @@
    results:[
     study&&[study.result.title,study.result.body(),'analysis-model-results'],
     !study&&['結果の読み方',list(model.results)+cardLinks(model.check)],
+    sharedF06&&[null,fold('F06で刺激係数と有効質量を読む（仮想出力）',sharedF06,'id="shared-f06"'+(tabKey==='f06'?' open':''))],
     exercises&&['結果から原因を診断する',exercises,'analysis-quiz-results'],
     study&&[null,cardLinks(model.check)],
     [null,fold('モデル間の比較',compare(comparison,comparison.models.indexOf(model),specific),tabKey==='compare'?'open':'')],
     !study&&(specific||guide)&&[null,fold('照合の手順と異常時の確認',verifySteps(specific||guide)+(checks?conditions(checks):''))],
     specific?.resultExtra&&!modalCase&&[null,fold('照合値・追加の結果表',specific.resultExtra())],
     ...resultChecks.map(([title,body,id])=>[null,fold(title,body,'id="'+id+'"')]),
-    ['prestressed-modes','complex-modes','modal-frequency','transient'].includes(entry.key)&&[null,window.AnalysisModalOutput?.reference()||''],
-    sharedF06&&[null,fold('出力表と有効質量を読む練習（別の柱の仮想F06）',sharedF06,'id="shared-f06"'+(tabKey==='f06'?' open':''))]
+    ['complex-modes','modal-frequency','transient'].includes(entry.key)&&[null,window.AnalysisModalOutput?.reference()||'']
    ]
   })+
   contextLinks(entry,related)+sources(scenario.sources||entry.sources);
@@ -283,6 +283,12 @@
  const movedReferences={input:'input.html#rules',relations:'input.html#executive',run:'workflow.html#run',results:'workflow.html#results',verification:'analysis.html#index'};
  function route(){
   let [key,model,subsection]=location.hash.slice(1).split('/');
+  if(article.isRetired('analysis.html',key)){
+   picker.value='index';
+   document.title='掲載終了 — FEM Guide';
+   detail.innerHTML=article.retiredNotice([['analysis.html#index','解析一覧']]);
+   return;
+  }
   // Saved bookmarks and existing app binaries may still open the previous hashes.
   if(key==='common'){
    if(movedReferences[model]){

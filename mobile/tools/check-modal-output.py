@@ -126,7 +126,7 @@ with sync_playwright() as pw:
  assert 'SUMMARY' in page.locator('#card-detail').inner_text()
  assert '2025.1' in page.locator('#card-detail').inner_text()
  # Shared guidance remains in the real-modes result route, with links from other analyses.
- for route in ['prestressed-modes/pre-none','complex-modes/undamped','modal-frequency/mfreq-one','transient/trans-modal']:
+ for route in ['complex-modes/undamped','modal-frequency/mfreq-one','transient/trans-modal']:
   page.goto((DIST/'analysis.html').as_uri()+'#'+route+'/results',wait_until='domcontentloaded')
   expect(page.locator('[data-analysis-panel="results"] a[href="analysis.html#modes/baseline/results"]')).to_be_visible()
   assert page.locator('#modal-output-guide').count()==0

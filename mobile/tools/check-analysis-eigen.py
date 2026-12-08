@@ -7,10 +7,8 @@ with sync_playwright() as pw:
  expect.set_options(timeout=15000)
  b=pw.chromium.launch(headless=True,executable_path='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe')
  page=b.new_page(viewport={'width':390,'height':844});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
- page.goto((DIST/'analysis.html').as_uri()+'#prestressed-modes',wait_until='domcontentloaded')
- expect(page.locator('#analysis-example-picker')).to_be_visible()
- assert page.locator('#analysis-example-picker option').count()==5
- routes=page.evaluate("()=>['prestressed-modes','complex-modes'].flatMap(k=>AnalysisScenarios[k].models.map(m=>[k,m.id]))")
+ page.goto((DIST/'analysis.html').as_uri()+'#complex-modes',wait_until='domcontentloaded')
+ routes=page.evaluate("()=>AnalysisScenarios['complex-modes'].models.map(m=>['complex-modes',m.id])")
  answers=0;labs=0
  for key,model in routes:
   print('Checking '+model,flush=True)
@@ -59,7 +57,6 @@ with sync_playwright() as pw:
    page.set_viewport_size({'width':390,'height':844})
    lab.screenshot(path=str(OUT/(model+'-'+lab.get_attribute('data-kind')+'.png')))
   page.locator('[data-analysis-tab="input"]').click()
-  if model in ['pre-critical','pre-blocked']:assert page.locator('#analysis-original-input').count()==0
   links=page.locator('[data-analysis-panel="input"] a[href^="bulk.html#"]');assert links.count()>0
   links.first.click();expect(page.locator('#card-picker')).to_be_visible()
   page.go_back();expect(page.locator('[data-analysis-tab="input"]')).to_have_attribute('aria-selected','true')
@@ -76,6 +73,6 @@ with sync_playwright() as pw:
   page.locator('[data-analysis-tab="input"]').click()
   count=page.locator('[data-analysis-panel="input"] a[data-analysis-card="CASE_METHOD"]').count()
   assert (count>0)==(method=='110')
- assert answers==9 and labs==11,(answers,labs)
+ assert answers==4 and labs>=4,(answers,labs)
  assert not errors,errors;b.close()
- print('PASS: 9 comparisons, 9 diagnoses, 11 interactive labs, all controls, independent complex choices, card/back links and 320/390/768px.')
+ print(f'PASS: {answers} complex-mode comparisons and diagnoses, {labs} interactive labs, independent solver/damping choices, card/back links and 320/390/768px.')

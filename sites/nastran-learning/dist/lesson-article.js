@@ -46,5 +46,11 @@ ${points.length?`<ol>${points.map(s=>'<li>'+s+'</li>').join('\n')}</ol>`:''}
    target.scrollIntoView({block:'start'});
   },true);
  }
- window.LessonArticle={intro,section,table,adoptIntro,toc,bindNavigation};
+ function isRetired(path,key){
+  return window.NASTRAN_LEARNING?.retiredLinks?.includes(path+'#'+key)??false;
+ }
+ function retiredNotice(links){
+  return section('この記事は掲載を終了しました','<div class="analysis-links">'+links.map(([url,title])=>'<a href="'+esc(url)+'">'+esc(title)+' →</a>').join('')+'</div>');
+ }
+ window.LessonArticle={intro,section,table,adoptIntro,toc,bindNavigation,isRetired,retiredNotice};
 })();

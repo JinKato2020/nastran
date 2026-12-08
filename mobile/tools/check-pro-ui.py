@@ -79,7 +79,7 @@ with sync_playwright() as pw:
     frame = page.frame_locator('iframe')
     expect(frame.locator('#analysis-detail h1')).to_have_text('静解析')
     options = frame.locator('#analysis-picker option').evaluate_all('(items) => items.map(i => i.value)')
-    assert set(options) == {'index', 'static', 'thick-cylinder', 'buckling'}, options
+    assert set(options) == {'index', 'static', 'buckling'}, options
     # A link to another hash on this same HTML page must not render its article.
     frame.locator('body').evaluate("""() => {
       const a=document.createElement('a');a.href='analysis.html#modes';document.body.append(a);a.click();

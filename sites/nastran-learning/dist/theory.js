@@ -1,14 +1,27 @@
 (() => {
  'use strict';
- const entries=window.NastranTheory,$=id=>document.getElementById(id);
+ const $=id=>document.getElementById(id);
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const picker=$('theory-picker'),detail=$('theory-detail');
+ const article=window.LessonArticle;
+ const retired=key=>article.isRetired('theory.html',key);
+ const availableEntries=()=>window.NastranTheory.filter(entry=>!retired(entry.key));
  function comparisonTable(table){
   if(!table)return '';
   const [caption,columns,rows]=table;
   return window.LessonArticle.table(columns,rows,{caption});
  }
- function render(){let [key,section]=location.hash.slice(1).split('/');const alias=entries.find(e=>e.key===key&&e.chapter);if(alias){key=alias.chapter;section=alias.section;}const e=entries.find(e=>e.key===key)||entries.find(e=>e.key===picker.options[0]?.value)||entries[0];picker.value=e.key;document.title=e.title+' — FEM Guide';
+ function render(){let [key,section]=location.hash.slice(1).split('/');
+  if(retired(key)){
+   window.TopicArticles.clear(detail);
+   picker.closest('label').hidden=false;
+   picker.selectedIndex=-1;
+   document.title='掲載終了 — FEM Guide';
+   detail.innerHTML=article.retiredNotice([['theory.html#static','静解析の理論'],['theory.html#modes','実固有値解析の理論']]);
+   return;
+  }
+  const entries=availableEntries();
+  const alias=entries.find(e=>e.key===key&&e.chapter);if(alias){key=alias.chapter;section=alias.section;}const e=entries.find(e=>e.key===key)||entries.find(e=>e.key===picker.options[0]?.value)||entries[0];picker.value=e.key;document.title=e.title+' — FEM Guide';
   const chapter=window.TopicArticleData[e.key];
   const study=window.AnalysisTheoryStudy[e.key],A=window.LessonArticle;
   detail.closest('main').classList.toggle('elements-main',!!chapter||!!study);
@@ -49,6 +62,7 @@
  }
  document.addEventListener('DOMContentLoaded',()=>{
   const nav=window.NASTRAN_LEARNING.navigation;
+  const entries=availableEntries();
   const groups=new Map();
   const used=new Set();
   for(const item of [...nav.meshTheory,...nav.materialTheory,...nav.boundaryTheory,...nav.loadTheory,...nav.contactTheory,...nav.dampingTheory,...nav.common,...nav.materials]){
